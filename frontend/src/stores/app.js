@@ -1,8 +1,10 @@
 import { reactive, ref } from "vue";
 import { api } from "../api.js";
 
-// 轻量全局单例 store：toast / 统计 / 结果列表 / 搜索框聚焦
-export const stats = reactive({ downloads: 0, quota: "-" });
+export const stats = reactive({ downloads: 0, quota: "-", unlimited: false });
+
+export const auth = reactive({ user: null, membership: null, loading: false });
+export const authModal = reactive({ visible: false, mode: "login" });
 
 export const toast = reactive({ visible: false, message: "", action: null, seq: 0 });
 let toastTimer = null;
@@ -35,11 +37,52 @@ export function focusSearch() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+export function openAuth(mode = "login") {
+  authModal.mode = mode;
+  authModal.visible = true;
+}
+
+export async function refreshAuth() {
+  auth.loading = true;
+  try {
+    const data = await api("/api/auth/me");
+    auth.user = data.authenticated ? data.user : null;
+    auth.membership = data.membership;
+  } catch {
+    auth.user = null;
+    auth.membership = null;
+  } finally {
+    auth.loading = false;
+  }
+}
+
+export function clearPaymentUrlParams() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("payment_order") && !url.searchParams.has("payment_result")) return;
+  url.searchParams.delete("payment_order");
+  url.searchParams.delete("payment_result");
+  window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+export async function logout() {
+  try {
+    await api("/api/auth/logout", {});
+    auth.user = null;
+    auth.membership = null;
+    clearPaymentUrlParams();
+    showToast("已退出登录");
+    await refreshStats();
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
 export async function refreshStats() {
   try {
     const [s, quota] = await Promise.all([api("/api/stats"), api("/api/quota")]);
     stats.downloads = s.downloads;
-    stats.quota = quota.remaining;
+    stats.quota = quota.unlimited ? "不限" : quota.remaining;
+    stats.unlimited = Boolean(quota.unlimited);
   } catch { /* 静默失败，与原实现一致 */ }
 }
 

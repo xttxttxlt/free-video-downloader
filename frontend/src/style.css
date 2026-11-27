@@ -547,6 +547,80 @@
     @apply text-xs text-muted;
   }
 
+  /* ---------- account / auth ---------- */
+  .nav-account {
+    @apply flex shrink-0 items-center gap-3;
+  }
+  .member-link {
+    @apply text-sm font-semibold text-brand-600 no-underline;
+  }
+  .nav-logout {
+    @apply cursor-pointer border-none bg-transparent text-xs text-muted;
+    font-family: inherit;
+  }
+  .nav-logout:hover {
+    @apply text-danger;
+  }
+  .member-note {
+    @apply mx-auto mt-6 w-fit rounded-full bg-brand-50 px-5 py-2 text-sm text-brand-600;
+  }
+  .modal-mask {
+    @apply fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/35 p-5;
+    backdrop-filter: blur(3px);
+  }
+  .auth-modal {
+    @apply relative w-full max-w-[420px] rounded-[22px] border border-line bg-white p-7;
+    box-shadow: 0 24px 80px rgba(15, 23, 42, 0.22);
+    animation: pop 0.2s ease;
+  }
+  .modal-close {
+    @apply absolute right-4 top-3 cursor-pointer border-none bg-transparent text-2xl text-muted;
+    font-family: inherit;
+  }
+  .auth-modal h2 {
+    @apply text-center text-2xl font-black;
+  }
+  .modal-sub {
+    @apply mb-5 mt-1 text-center text-sm text-muted;
+  }
+  .auth-tabs {
+    @apply mb-5 grid grid-cols-2 rounded-full bg-soft p-1;
+  }
+  .auth-tabs button {
+    @apply cursor-pointer rounded-full border-none bg-transparent py-2 text-sm font-semibold text-muted;
+    font-family: inherit;
+  }
+  .auth-tabs button.on {
+    @apply bg-white text-brand-600;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+  .auth-input {
+    @apply mb-3 w-full rounded-xl border-[1.5px] border-line px-4 py-3 text-sm text-ink outline-none;
+    font-family: inherit;
+  }
+  .auth-input:focus {
+    @apply border-brand;
+  }
+  .slider-modal {
+    max-width: 560px;
+  }
+  .slider-modal .captcha-wrap {
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .captcha-wrap {
+    @apply mb-4 block overflow-visible rounded-xl;
+  }
+  .captcha-wrap .slide_puzzle {
+    max-width: 100%;
+  }
+  .auth-error {
+    @apply mb-3 text-sm text-danger;
+  }
+  .auth-submit {
+    @apply w-full;
+  }
+
   /* ---------- mobile ---------- */
   @media (max-width: 768px) {
     .nav-links {

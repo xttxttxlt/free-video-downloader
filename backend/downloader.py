@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 from . import douyin
+from .config import get_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
@@ -21,11 +22,10 @@ FILE_TTL_SECONDS = 3600
 MAX_CONCURRENT = 3
 PARSE_TIMEOUT = 90
 
-_semaphore = threading.Semaphore(MAX_CONCURRENT)
+_semaphore = threading.Semaphore(get_settings().max_concurrent_downloads)
 tasks = {}
 stats = {"date": "", "downloads": 0}
 _quota = {}
-FREE_DAILY_LIMIT = int(os.environ.get("FREE_DAILY_LIMIT", "5"))
 
 _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
@@ -153,7 +153,14 @@ def check_quota(ip):
     if not rec or rec["date"] != today:
         rec = {"date": today, "count": 0}
         _quota[ip] = rec
-    return max(0, FREE_DAILY_LIMIT - rec["count"])
+    return max(0, get_settings().free_daily_limit - rec["count"])
+
+
+def _record_stats():
+    today = time.strftime("%Y-%m-%d")
+    if stats["date"] != today:
+        stats.update(date=today, downloads=0)
+    stats["downloads"] += 1
 
 
 def _use_quota(ip):
@@ -162,15 +169,13 @@ def _use_quota(ip):
     if rec["date"] != today:
         rec.update(date=today, count=0)
     rec["count"] += 1
-    if stats["date"] != today:
-        stats.update(date=today, downloads=0)
-    stats["downloads"] += 1
+    _record_stats()
 
 
-def start_download(url, choice_id, title, ip, subtitle_lang=None):
+def start_download(url, choice_id, title, ip, subtitle_lang=None, owner_user_id=None, consume_quota=True):
     url = validate_url(url)
     selector = _selector(choice_id)
-    if check_quota(ip) <= 0:
+    if consume_quota and check_quota(ip) <= 0:
         raise PermissionError("今天的免费次数用完啦，明天再来，或开通会员畅享下载")
 
     task_id = uuid.uuid4().hex[:12]
@@ -183,9 +188,13 @@ def start_download(url, choice_id, title, ip, subtitle_lang=None):
         "filepath": None,
         "error": None,
         "created": time.time(),
+        "owner_user_id": owner_user_id,
     }
     tasks[task_id] = task
-    _use_quota(ip)
+    if consume_quota:
+        _use_quota(ip)
+    else:
+        _record_stats()
 
     if douyin.is_douyin(url):
         if choice_id not in ("best", "audio"):
@@ -208,7 +217,7 @@ def start_download(url, choice_id, title, ip, subtitle_lang=None):
         "--no-warnings",
         "--no-quiet",
         "--no-simulate",
-        "--max-filesize", os.environ.get("MAX_FILESIZE", "500M"),
+        "--max-filesize", get_settings().max_filesize,
         "--print", "after_move:filepath",
         "--progress-template",
         "download:@PROG@%(progress.downloaded_bytes)s,%(progress.total_bytes)s,%(progress.total_bytes_estimate)s,%(progress.speed)s",

@@ -108,7 +108,7 @@ async function onBatchParse() {
       <span class="sep"></span>
       <span class="trust-item">今日已下载 <b>{{ stats.downloads }}</b> 个</span>
       <span class="sep"></span>
-      <span class="trust-item">今日免费额度剩 <b>{{ stats.quota }}</b> 次</span>
+      <span class="trust-item">{{ stats.unlimited ? "会员下载不限次数" : `今日免费额度剩 ${stats.quota} 次` }}</span>
     </div>
 
     <div class="platform-chips" id="platforms">

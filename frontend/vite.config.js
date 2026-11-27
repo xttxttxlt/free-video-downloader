@@ -1,22 +1,26 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 
-// 开发期把 /api 代理到 FastAPI 后端（uvicorn backend.main:app --port 8000）；
-// 生产期由后端直接托管构建产物 frontend/dist。
-export default defineConfig({
-  plugins: [vue(), tailwindcss()],
-  server: {
-    port: 5173,
-    proxy: {
-      "/api": {
-        target: "http://127.0.0.1:8000",
-        changeOrigin: true,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  const backendPort = env.APP_PORT || "8000";
+  const frontendPort = Number(env.FRONTEND_PORT || 5173);
+  return {
+    plugins: [vue(), tailwindcss()],
+    server: {
+      port: frontendPort,
+      strictPort: true,
+      proxy: {
+        "/api": {
+          target: `http://127.0.0.1:${backendPort}`,
+          changeOrigin: true,
+        },
       },
     },
-  },
-  build: {
-    outDir: "dist",
-    emptyOutDir: true,
-  },
+    build: {
+      outDir: "dist",
+      emptyOutDir: true,
+    },
+  };
 });

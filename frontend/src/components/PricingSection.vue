@@ -1,43 +1,82 @@
 <script setup>
-import { focusSearch } from "../stores/app.js";
+import { computed, onMounted, ref } from "vue";import { api } from "../api.js";
+import { auth, focusSearch, openAuth, refreshAuth, showToast } from "../stores/app.js";
 
-const plans = [
-  {
-    name: "免费版", price: "¥0", unit: "/永久", hot: false,
-    btn: "免费开始", btnClass: "btn-ghost", disabled: false,
-    items: ["✔ 每天 5 次下载", "✔ 最高 1080P 清晰度", "✔ 支持全部平台", "✔ 仅音频 MP3"],
-  },
-  {
-    name: "月度会员", price: "¥9.9", unit: "/月", hot: true,
-    btn: "即将开放", btnClass: "btn-primary", disabled: true,
-    items: ["✔ 下载次数不限", "✔ 4K 超清 + 批量下载", "✔ 下载队列优先处理", "✔ 字幕下载 + 新功能的抢先体验"],
-  },
-  {
-    name: "年度会员", price: "¥59", unit: "/年 · 相当于 ¥4.9/月", hot: false,
-    btn: "即将开放", btnClass: "btn-ghost", disabled: true,
-    items: ["✔ 月度会员全部权益", "✔ 一年省下 ¥60", "✔ 视频 AI 总结", "✔ 字幕翻译（规划中）"],
-  },
-];
+const paidPlans = ref([]);
+const buying = ref("");
+const isDesktop = ref(window.matchMedia("(min-width: 769px)").matches);
+window.addEventListener("resize", () => {
+  isDesktop.value = window.matchMedia("(min-width: 769px)").matches;
+});
 
-function onPlanClick(plan) {
-  if (!plan.disabled) focusSearch();
+const freePlan = {
+  id: "free",
+  name: "免费版",
+  price_cents: 0,
+  duration_days: 0,
+  items: ["每天 5 次下载", "支持全部平台", "仅音频 MP3", "无需注册即可下载"],
+};
+
+const plans = computed(() => [freePlan, ...paidPlans.value.map((plan) => ({
+  ...plan,
+  hot: plan.id === "monthly",
+  items: ["会员期内下载不限次数", "一次性购买，不自动续费", "支付成功后立即生效", "有效期内续费自动顺延"],
+}))]);
+
+onMounted(async () => {
+  try {
+    const data = await api("/api/membership/plans");
+    paidPlans.value = data.plans || [];
+  } catch { /* 保持空列表，按钮给出提示 */ }
+});
+
+function priceText(cents) {
+  return cents === 0 ? "¥0" : `¥${(cents / 100).toFixed(2)}`;
+}
+
+function unitText(plan) {
+  if (plan.id === "free") return "/永久";
+  return plan.id === "monthly" ? `/${plan.duration_days} 天` : `/${plan.duration_days} 天`;
+}
+
+async function onPlanClick(plan) {
+  if (plan.id === "free") return focusSearch();
+  if (!isDesktop.value) return showToast("请使用电脑浏览器购买会员");
+  if (!auth.user) return openAuth("login");
+  if (buying.value) return;
+  buying.value = plan.id;
+  try {
+    const order = await api("/api/payment/orders", {
+      plan_id: plan.id,
+      request_id: crypto.randomUUID(),
+    });
+    window.location.assign(order.pay_url);
+  } catch (e) {
+    showToast(e.message, 4500);
+    if (e.status === 401) openAuth("login");
+  } finally {
+    buying.value = "";
+  }
 }
 </script>
 
 <template>
   <section class="pricing" id="pricing">
     <h2>选个适合你的<span class="hl">套餐</span></h2>
-    <p class="section-sub">免费版够日常用，重度下载党选会员更划算</p>
+    <p class="section-sub">免费版够日常用，会员期内下载不限次数</p>
+    <div v-if="auth.membership?.active" class="member-note">
+      会员有效期至 {{ new Date(auth.membership.expires_at).toLocaleDateString("zh-CN") }}，续费会自动顺延
+    </div>
     <div class="price-grid">
-      <div class="price-card" :class="{ 'price-card-hot': plan.hot }" v-for="plan in plans" :key="plan.name">
+      <div class="price-card" :class="{ 'price-card-hot': plan.hot }" v-for="plan in plans" :key="plan.id">
         <div class="hot-badge" v-if="plan.hot">最受欢迎</div>
         <h3>{{ plan.name }}</h3>
-        <div class="price">{{ plan.price }}<span>{{ plan.unit }}</span></div>
+        <div class="price">{{ priceText(plan.price_cents) }}<span>{{ unitText(plan) }}</span></div>
         <ul>
-          <li v-for="(item, i) in plan.items" :key="i">{{ item }}</li>
+          <li v-for="(item, i) in plan.items" :key="i">✔ {{ item }}</li>
         </ul>
-        <button class="btn price-btn" :class="plan.btnClass" :disabled="plan.disabled" @click="onPlanClick(plan)">
-          {{ plan.btn }}
+        <button class="btn price-btn" :class="plan.hot ? 'btn-primary' : 'btn-ghost'" :disabled="buying === plan.id" @click="onPlanClick(plan)">
+          {{ buying === plan.id ? "正在创建订单…" : plan.id === "free" ? "免费开始" : !isDesktop ? "请用电脑购买" : auth.user ? (auth.membership?.active ? "续费会员" : "立即购买") : "登录后购买" }}
         </button>
       </div>
     </div>

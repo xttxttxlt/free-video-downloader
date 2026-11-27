@@ -14,28 +14,13 @@ import requests
 
 from . import downloader as dl
 from . import douyin
+from .config import get_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _load_env():
-    env_file = ROOT / ".env"
-    if not env_file.exists():
-        return
-    for line in env_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key, value = key.strip(), value.strip().strip('"').strip("'")
-        if key and key not in os.environ:
-            os.environ[key] = value
-
-
-_load_env()
-
-DEEPSEEK_BASE_URL = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")
+DEEPSEEK_BASE_URL = get_settings().deepseek_base_url
+DEEPSEEK_MODEL = get_settings().deepseek_model
 LLM_TIMEOUT = 120
 CHAT_TIMEOUT = 60
 MAX_SUBTITLE_CHARS = 150_000
@@ -55,7 +40,7 @@ FAKE_SUB_LANGS = {"danmaku", "live_chat"}
 
 
 def _api_key():
-    return os.environ.get("DEEPSEEK_API_KEY", "")
+    return get_settings().deepseek_api_key
 
 
 # ---------- 纯函数：字幕解析 ----------
@@ -442,7 +427,7 @@ def stream_chat(task, question):
 
 # ---------- 任务管理 ----------
 
-def start_summary(url):
+def start_summary(url, owner_user_id=None):
     url = dl.validate_url(url)
     if douyin.is_douyin(url):
         raise ValueError("抖音视频暂无字幕，暂不支持 AI 总结")
@@ -453,7 +438,7 @@ def start_summary(url):
             "created": time.time(), "url": url, "webpage_url": url,
             "subtitle_lang": None, "subtitle_kind": None, "cues": [],
             "subtitle_text": "", "partial": False, "result": None,
-            "chat": [], "chat_rounds": 0}
+            "chat": [], "chat_rounds": 0, "owner_user_id": owner_user_id}
     summaries[sid] = task
     threading.Thread(target=_run_summary, args=(task, url), daemon=True).start()
     return sid

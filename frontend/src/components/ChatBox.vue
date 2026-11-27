@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, nextTick } from "vue";
+import { csrfToken } from "../api.js";
 import { showToast } from "../stores/app.js";
 
 const props = defineProps({
@@ -34,7 +35,7 @@ async function doSend() {
   try {
     const res = await fetch(`/api/summary/${props.sid}/chat`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() },
       body: JSON.stringify({ question: q }),
     });
     if (!res.ok) {

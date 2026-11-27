@@ -1,4 +1,5 @@
 <script setup>
+import { auth, logout, openAuth } from "../stores/app.js";
 </script>
 
 <template>
@@ -17,7 +18,13 @@
         <a href="#pricing">会员套餐</a>
         <a href="#faq">常见问题</a>
       </div>
-      <a href="#pricing" class="btn btn-primary btn-sm nav-cta">开通会员</a>
+      <div class="nav-account">
+        <template v-if="auth.user">
+          <a href="#pricing" class="member-link">{{ auth.user.username }}{{ auth.membership?.active ? `（${auth.membership.plan_name || '会员'}）` : '' }}</a>
+          <button class="nav-logout" @click="logout">退出</button>
+        </template>
+        <button v-else class="btn btn-primary btn-sm nav-cta" @click="openAuth('login')">登录 / 注册</button>
+      </div>
     </div>
   </nav>
 </template>
